@@ -1,0 +1,13 @@
+# Weekly, grouped update PRs; each must pass Checks before it merges.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /connector
+    schedule: { interval: weekly }
+    groups:
+      connector: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }

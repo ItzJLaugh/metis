@@ -306,10 +306,13 @@ def refresh():
     files = {}
 
     for folder in settings()["folders"]:
+        root = Path(folder).resolve()
         for path in walk(folder):
-            
+
             if path.suffix.lower() not in FILE_TYPES or path.name.startswith("~$") or not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
                 continue  # ~$ files are Office's temporary lock files
+            if not path.resolve().is_relative_to(root):
+                continue  # a link pointing outside the shared folder would share a file the user never chose
             entry = old.get(str(path))
             
             if entry is None or entry["mtime"] != path.stat().st_mtime:
@@ -344,7 +347,7 @@ def excerpt_text(path, excerpt):
 
 def vector_key(path, entry):
     embedder()  # the model's name is part of the key, so switching models re-embeds everything
-    return hashlib.sha1(f"{path}|{entry['mtime']}|{VERSION}|{_embedder_name}".encode()).hexdigest()
+    return hashlib.sha1(f"{path}|{entry['mtime']}|{VERSION}|{_embedder_name}".encode(), usedforsecurity=False).hexdigest()
 
 
 def vectors(path, entry):
@@ -532,7 +535,7 @@ def _retrieve(question, trace):
     )
     scores = [result["answers"]["answers"]["noul"] for result in results]
     trace["excerpts"] = [(path, excerpt["at"], round(score, 4), excerpt["text"])
-                         for (path, excerpt), score in zip(candidates, scores)]
+                         for (path, excerpt), score in zip(candidates, scores, strict=True)]
     ranked = sorted(range(len(candidates)), key=scores.__getitem__, reverse=True)
     best = scores[ranked[0]]
     if best < NOT_FOUND_BELOW:
