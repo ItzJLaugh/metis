@@ -1,0 +1,5 @@
+# What CI installs to test Metis without the models (sentence-transformers, Laya and torch are not needed).
+numpy
+pypdf
+python-docx
+openpyxl

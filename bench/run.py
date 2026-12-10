@@ -15,6 +15,7 @@ Latency excludes loading Laya and indexing (both happen once, before the clock s
 """
 
 import argparse
+import ast
 import json
 import os
 import statistics
@@ -79,7 +80,7 @@ def main():
         name, value = setting.split("=", 1)
         if not hasattr(core, name):
             raise SystemExit(f"core.py has no setting {name}")
-        setattr(core, name, eval(value))
+        setattr(core, name, ast.literal_eval(value))  # numbers, strings, lists: never code
 
     questions = [json.loads(line) for line in Path(args.questions).read_text(encoding="utf-8").splitlines() if line.strip()]
     shared = core.settings()["folders"]

@@ -1,0 +1,51 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  # Lint and security scans: a minute, no models.
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install ruff bandit pip-audit -r connector/requirements-ci.txt
+      # Undefined names, syntax errors and common bug patterns.
+      - run: ruff check --select F,E9,B --target-version py310 connector bench tests
+      # Shell/eval injection, unsafe deserialization, weak crypto (medium severity and up).
+      - run: bandit -q -r connector bench -ll
+      # Known vulnerabilities in the file-reading libraries Metis opens your files with.
+      - run: pip-audit -r connector/requirements-ci.txt
+
+  # Indexing, scoring and the retrieve pipeline with stand-in models, on the oldest supported Python and on Windows,
+  # where Metis actually runs.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: '3.10' }
+          - { os: ubuntu-latest, python: '3.13' }
+          - { os: windows-latest, python: '3.13' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -r connector/requirements-ci.txt
+      - run: python -m unittest discover -s tests -v
